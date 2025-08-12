@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The PCR Machine | Biotech Equipment</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://css.gg/css?=|info" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Feather Icons for better visuals -->
+    <script src="https://unpkg.com/feather-icons"></script>
+
+    <!-- 3D Libraries: three.js, OrbitControls, and GSAP for animation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.9.1/gsap.min.js"></script>
+    
+    <style>
+        /* This custom CSS block contains styles for animations and specific component behaviors.
+           Responsiveness is primarily handled by Tailwind CSS utility classes in the HTML.
+         */
+        body {
+             font-family: 'Inter', sans-serif;
+             scroll-behavior: smooth;
+             overflow-x: hidden; /* Prevent horizontal scrollbars from animations */
+        }
+        
+        /* --- General Animation & Transition Effects --- */
+        .card-hover-effect {
+             transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
+        }
+        .card-hover-effect:hover {
+             transform: translateY(-5px);
+             box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        tbody tr:hover { background-color: #f9fafb; }
+
+        /* --- Scroll-Triggered Animations --- */
+        /* Initial state for all animated elements */
+        .animate-on-scroll {
+             opacity: 0;
+             transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+        }
+        
+        /* Slide-in from bottom (default) */
+        .slide-in-up { transform: translateY(30px); }
+        .slide-in-up.is-visible { opacity: 1; transform: translateY(0); }
+
+        /* Slide-in from left/right */
+        .slide-in-left { transform: translateX(-30px); }
+        .slide-in-right { transform: translateX(30px); }
+        .slide-in-left.is-visible, .slide-in-right.is-visible {
+             opacity: 1; transform: translateX(0);
+        }
+        
+        /* Staggered animation for child elements */
+        .stagger-children .animate-on-scroll {
+             transition-delay: calc(0.1s * var(--stagger-index, 0));
+        }
+
+        /* --- Specific Component Animations --- */
+        /* Hero text animation */
+        @keyframes hero-text-fade-in {
+             from { opacity: 0; transform: translateY(20px); }
+             to { opacity: 1; transform: translateY(0); }
+        }
+        .hero-title-animation { animation: hero-text-fade-in 0.8s ease-out 0.2s backwards; }
+        .hero-subtitle-animation { animation: hero-text-fade-in 0.8s ease-out 0.4s backwards; }
+        .hero-button-animation { animation: hero-text-fade-in 0.8s ease-out 0.6s backwards; }
+
+        /* Icon pop-in animation */
+        @keyframes pop-in { 
+             0% { opacity: 0; transform: scale(0.7); } 
+             100% { opacity: 1; transform: scale(1); } 
+        }
+        .pop-in-animation { animation: pop-in 0.5s ease-out forwards; }
+        .icon-pop.is-visible { animation: pop-in 0.5s ease-out forwards; }
+
+        /* Calculator result animation */
+        @keyframes result-pop {
+             0% { opacity: 0; transform: scale(0.8) translateY(10px); }
+             100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .result-pop-animation { animation: result-pop 0.5s ease-out forwards; }
+
+        /* --- Interactive 3D PCR Animation Styles --- */
+        #pcr-3d-canvas {
+             width: 100%;
+             height: 100%;
+             border-radius: 0.5rem;
+             cursor: grab;
+        }
+        #pcr-3d-canvas:active {
+             cursor: grabbing;
+        }
+        
+        .canvas-container {
+             position: relative;
+             width: 100%;
+             height: 300px; /* Default height */
+        }
+        @media (min-width: 640px) {
+             .canvas-container { height: 350px; }
+        }
+        @media (min-width: 1024px) {
+             .canvas-container { height: 400px; }
+        }
+
+        #thermometer-svg {
+             position: absolute;
+             top: 1rem;
+             right: 1rem;
+             width: 30px;
+             height: 150px;
+             pointer-events: none; /* Allows mouse events to pass through to the canvas */
+        }
+        #thermometer-fill {
+             transition: all 0.5s ease-in-out;
+        }
+
+        @keyframes pulse { 50% { box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); } }
+        .pulse-active { animation: pulse 2s infinite; }
+
+        /* --- Mobile Menu --- */
+        #mobile-menu { transition: max-height 0.5s ease-in-out, opacity 0.5s ease-in-out; max-height: 0; opacity: 0; overflow: hidden; }
+        #mobile-menu.is-open { max-height: 500px; opacity: 1; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <!-- Header & Navigation -->
+    <header class="bg-white shadow-sm sticky top-0 z-50">
+        <nav class="container mx-auto px-4 sm:px-6 py-4 flex justify-between items-center">
+            <div class="text-2xl font-bold text-blue-600">
+                <a href="#">BioTech<span class="font-light">Hub</span></a>
+            </div>
+            <div class="hidden md:flex space-x-6 items-center">
+                <a href="#about" class="text-gray-600 hover:text-blue-600 transition-colors duration-300">About</a>
+                <a href="#how-it-works" class="text-gray-600 hover:text-blue-600 transition-colors duration-300">How It Works</a>
+                <a href="#interactive-pcr" class="text-gray-600 hover:text-blue-600 transition-colors duration-300">Demo</a>
+                <a href="#components" class="text-gray-600 hover:text-blue-600 transition-colors duration-300">Ingredients</a>
+                <a href="#pcr-types" class="text-gray-600 hover:text-blue-600 transition-colors duration-300">qPCR</a>
+                <a href="#applications" class="text-gray-600 hover:text-blue-600 transition-colors duration-300">Applications</a>
+                <a href="#pcr-variations" class="text-gray-600 hover:text-blue-600 transition-colors duration-300">Variations</a>
+                <a href="#limitations" class="text-gray-600 hover:text-blue-600 transition-colors duration-300">Limitations</a>
+                <a href="#calculator" class="text-gray-600 hover:text-blue-600 transition-colors duration-300">Calculator</a>
+                <a href="#references" class="text-gray-600 hover:text-blue-600 transition-colors duration-300">References</a>
+                <a href="#" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors duration-300">Contact Us</a>
+            </div>
+            <button id="mobile-menu-button" class="md:hidden text-gray-600 focus:outline-none">
+                <i data-feather="menu" class="w-6 h-6"></i>
+            </button>
+        </nav>
+        <div id="mobile-menu" class="md:hidden px-4 sm:px-6 pb-4">
+            <a href="#about" class="block py-2 text-gray-600 hover:text-blue-600">About</a>
+            <a href="#how-it-works" class="block py-2 text-gray-600 hover:text-blue-600">How It Works</a>
+            <a href="#interactive-pcr" class="block py-2 text-gray-600 hover:text-blue-600">Demo</a>
+            <a href="#components" class="block py-2 text-gray-600 hover:text-blue-600">Ingredients</a>
+            <a href="#pcr-types" class="block py-2 text-gray-600 hover:text-blue-600">qPCR</a>
+            <a href="#applications" class="block py-2 text-gray-600 hover:text-blue-600">Applications</a>
+            <a href="#pcr-variations" class="block py-2 text-gray-600 hover:text-blue-600">Variations</a>
+            <a href="#limitations" class="block py-2 text-gray-600 hover:text-blue-600">Limitations</a>
+            <a href="#calculator" class="block py-2 text-gray-600 hover:text-blue-600">Calculator</a>
+            <a href="#references" class="block py-2 text-gray-600 hover:text-blue-600">References</a>
+            <a href="#" class="block mt-2 bg-blue-600 text-white text-center px-4 py-2 rounded-lg hover:bg-blue-700">Contact Us</a>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main>
+        <!-- Hero Section -->
+        <section class="bg-white">
+            <div class="container mx-auto px-4 sm:px-6 py-20 md:py-28 text-center">
+                <h1 class="text-4xl sm:text-5xl md:text-6xl font-extrabold text-gray-900 leading-tight hero-title-animation">The PCR Machine</h1>
+                <p class="mt-4 text-lg md:text-xl text-gray-600 max-w-3xl mx-auto hero-subtitle-animation">A revolutionary tool that amplifies DNA, enabling breakthroughs in diagnostics, forensics, and genetic research.</p>
+                <div class="mt-8 hero-button-animation"><a href="#about" class="bg-blue-600 text-white px-8 py-3 rounded-lg font-semibold text-lg hover:bg-blue-700 transition-transform transform hover:scale-105 inline-block">Learn More</a></div>
+            </div>
+        </section>
+
+        <!-- About Section -->
+        <section id="about" class="py-16 md:py-20">
+            <div class="container mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center gap-8 md:gap-12">
+                <div class="md:w-1/2 animate-on-scroll slide-in-left"><img src="https://placehold.co/600x400/3B82F6/FFFFFF?text=PCR+Machine" alt="A modern PCR Machine" class="rounded-lg shadow-2xl w-full h-auto" onerror="this.onerror=null;this.src='https://placehold.co/600x400/cccccc/ffffff?text=Image+Not+Found';"></div>
+                <div class="md:w-1/2 animate-on-scroll slide-in-right">
+                    <h2 class="text-3xl font-bold text-gray-900">What is a PCR Machine?</h2>
+                    <p class="mt-4 text-gray-600 leading-relaxed">A PCR (Polymerase Chain Reaction) machine, also known as a **thermal cycler**, is an indispensable laboratory apparatus used to amplify segments of DNA. By repeatedly cycling through a series of temperature changes, the machine creates millions to billions of copies of a specific DNA sequence from a very small sample.</p>
+                    <p class="mt-4 text-gray-600 leading-relaxed">This groundbreaking technique was conceived by **Kary Mullis** in 1983, an achievement for which he was awarded the Nobel Prize in Chemistry in 1993. Its invention has fundamentally transformed molecular biology and biotechnology.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- How It Works Section -->
+        <section id="how-it-works" class="bg-white py-16 md:py-20">
+            <div class="container mx-auto px-4 sm:px-6">
+                <div class="text-center mb-12 animate-on-scroll slide-in-up">
+                    <h2 class="text-3xl font-bold text-gray-900">Inside the Machine: How It Works</h2>
+                    <p class="mt-2 text-gray-600 max-w-3xl mx-auto">The thermal cycler's main job is to rapidly and accurately change sample temperatures according to a programmed sequence.</p>
+                </div>
+                <div class="flex flex-col md:flex-row-reverse items-center gap-8 md:gap-12">
+                    <div class="md:w-1/2 animate-on-scroll slide-in-right"><img src="https://placehold.co/600x400/10B981/FFFFFF?text=Thermal+Cycler" alt="Diagram of a Thermal Cycler's internal components" class="rounded-lg shadow-2xl w-full h-auto" onerror="this.onerror=null;this.src='https://placehold.co/600x400/cccccc/ffffff?text=Image+Not+Found';"></div>
+                    <div class="md:w-1/2 animate-on-scroll slide-in-left">
+                        <ul class="space-y-6 stagger-children">
+                            <li class="flex items-start space-x-4 animate-on-scroll slide-in-up">
+                                <div class="flex-shrink-0 h-10 w-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center animate-on-scroll icon-pop"><i data-feather="cpu"></i></div>
+                                <div>
+                                    <h3 class="font-semibold text-lg">The Thermal Block</h3>
+                                    <p class="mt-1 text-gray-600">The core component, a metal block with wells for PCR tubes. It uses a **Peltier element** (a thermoelectric unit) to heat and cool rapidly and precisely, enabling the distinct temperature stages of PCR.</p>
+                                </div>
+                            </li>
+                            <li class="flex items-start space-x-4 animate-on-scroll slide-in-up">
+                                <div class="flex-shrink-0 h-10 w-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center animate-on-scroll icon-pop"><i data-feather="thermometer"></i></div>
+                                <div>
+                                    <h3 class="font-semibold text-lg">The Heated Lid</h3>
+                                    <p class="mt-1 text-gray-600">Heated to ~105°C, this lid presses against the tube caps and prevents sample evaporation and condensation, ensuring reactant concentrations remain stable throughout the cycles.</p>
+                                </div>
+                            </li>
+                            <li class="flex items-start space-x-4 animate-on-scroll slide-in-up">
+                                <div class="flex-shrink-0 h-10 w-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center animate-on-scroll icon-pop"><i data-feather="monitor"></i></div>
+                                <div>
+                                    <h3 class="font-semibold text-lg">User Interface & Software</h3>
+                                    <p class="mt-1 text-gray-600">A touchscreen or computer interface allows scientists to program the specific temperatures, durations, and number of cycles for the experiment, creating a unique "protocol" for each reaction.</p>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Interactive PCR Section -->
+        <section id="interactive-pcr" class="py-16 md:py-20">
+            <div class="container mx-auto px-4 sm:px-6">
+                <div class="text-center mb-12 animate-on-scroll slide-in-up">
+                    <h2 class="text-3xl font-bold text-gray-900">Interactive 3D PCR Cycle Demo</h2>
+                    <p class="mt-2 text-gray-600 max-w-2xl mx-auto">Click the play button for a seamless animation, or use the controls to advance step-by-step.</p>
+                </div>
+                <div class="flex flex-col lg:flex-row items-center gap-8">
+                    <div class="lg:w-1/3 w-full animate-on-scroll slide-in-left">
+                        <div id="pcr-step-info" class="p-6 rounded-lg bg-gray-100 transition-shadow duration-300">
+                                 <h3 id="pcr-step-title" class="text-2xl font-bold text-blue-600 mb-2">Start of Cycle</h3>
+                                 <p id="pcr-step-description" class="text-gray-700">The process begins with a double-stranded DNA template, primers, and Taq polymerase.</p>
+                        </div>
+                    </div>
+                    <div class="lg:w-2/3 w-full flex flex-col items-center justify-center animate-on-scroll slide-in-right">
+                        <div class="canvas-container bg-gray-800 rounded-lg shadow-inner">
+                            <canvas id="pcr-3d-canvas"></canvas>
+                            <svg id="thermometer-svg" viewBox="0 0 30 150">
+                                <rect x="5" y="5" width="20" height="140" rx="5" fill="#374151" stroke="#9CA3AF" stroke-width="1"/>
+                                <rect id="thermometer-fill" x="6" y="115" width="18" height="30" rx="4" fill="#F87171"/>
+                                <text id="temp-text" x="15" y="155" font-size="12" fill="#E5E7EB" text-anchor="middle">25°C</text>
+                            </svg>
+                        </div>
+                        <div class="flex space-x-3 mt-4">
+                            <button id="prev-step-btn" class="bg-gray-300 text-gray-800 px-5 py-2.5 rounded-lg hover:bg-gray-400 disabled:bg-gray-200 disabled:cursor-not-allowed transition-colors font-medium">Previous</button>
+                            <button id="play-btn" class="bg-green-500 text-white p-3 rounded-lg hover:bg-green-600 disabled:bg-green-300 disabled:cursor-not-allowed transition-colors flex items-center justify-center">
+                                <i data-feather="play" class="w-5 h-5"></i>
+                            </button>
+                            <button id="next-step-btn" class="bg-blue-600 text-white px-5 py-2.5 rounded-lg hover:bg-blue-700 disabled:bg-blue-300 disabled:cursor-not-allowed transition-colors font-medium">Next</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Key Components Section -->
+        <section id="components" class="bg-white py-16 md:py-20">
+            <div class="container mx-auto px-4 sm:px-6">
+                <div class="text-center mb-12 animate-on-scroll slide-in-up">
+                    <h2 class="text-3xl font-bold text-gray-900">The Key Ingredients: What's in the Mix?</h2>
+                    <p class="mt-2 text-gray-600 max-w-3xl mx-auto">A successful PCR reaction depends on a precise combination of key components mixed in a small tube.</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8 stagger-children">
+                    <div class="bg-gray-50 p-6 rounded-lg shadow-md card-hover-effect animate-on-scroll slide-in-up">
+                        <h3 class="font-semibold text-lg text-blue-600">Template DNA</h3>
+                        <p class="mt-2 text-gray-600">The original, double-stranded DNA sample containing the target sequence you want to amplify.</p>
+                    </div>
+                    <div class="bg-gray-50 p-6 rounded-lg shadow-md card-hover-effect animate-on-scroll slide-in-up">
+                        <h3 class="font-semibold text-lg text-blue-600">DNA Polymerase</h3>
+                        <p class="mt-2 text-gray-600">A heat-stable enzyme (like Taq polymerase) that synthesizes new DNA strands. It's sourced from thermophilic bacteria like *Thermus aquaticus*.</p>
+                    </div>
+                    <div class="bg-gray-50 p-6 rounded-lg shadow-md card-hover-effect animate-on-scroll slide-in-up">
+                        <h3 class="font-semibold text-lg text-blue-600">Primers</h3>
+                        <p class="mt-2 text-gray-600">Two short, single-stranded DNA sequences (Forward & Reverse) that are complementary to the ends of the target sequence and define the region to be amplified.</p>
+                    </div>
+                    <div class="bg-gray-50 p-6 rounded-lg shadow-md card-hover-effect animate-on-scroll slide-in-up">
+                        <h3 class="font-semibold text-lg text-blue-600">dNTPs</h3>
+                        <p class="mt-2 text-gray-600">Deoxynucleotide triphosphates (A, T, C, G), the individual building blocks for the new DNA strands.</p>
+                    </div>
+                     <div class="bg-gray-50 p-6 rounded-lg shadow-md card-hover-effect animate-on-scroll slide-in-up">
+                        <h3 class="font-semibold text-lg text-blue-600">Buffer & Mg²⁺</h3>
+                        <p class="mt-2 text-gray-600">A solution that provides a stable chemical environment (pH) and magnesium ions, which act as a crucial cofactor for the polymerase enzyme.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- A Closer Look: Quantitative PCR (qPCR) -->
+        <section id="pcr-types" class="py-16 md:py-20">
+            <div class="container mx-auto px-4 sm:px-6">
+                <div class="text-center mb-12 animate-on-scroll slide-in-up">
+                    <h2 class="text-3xl font-bold text-gray-900">A Closer Look: Quantitative PCR (qPCR)</h2>
+                    <p class="mt-2 text-gray-600 max-w-3xl mx-auto">While standard PCR is qualitative (endpoint analysis), **quantitative PCR (qPCR)**, or real-time PCR, elevates the technology by allowing for the detection and quantification of DNA *as it is being amplified*. This is achieved by integrating a fluorimeter with the thermal cycler to monitor fluorescence each cycle.</p>
+                    <p class="mt-4 text-gray-600 max-w-3xl mx-auto">The result is an **amplification plot**, where fluorescence is plotted against the cycle number. The cycle at which fluorescence crosses a threshold is the **Quantification Cycle (Cq)**, which is inversely proportional to the amount of starting template DNA.</p>
+                </div>
+
+                <div class="text-center my-12 animate-on-scroll slide-in-up">
+                    <h3 class="text-2xl font-bold text-gray-800">Key Instrument Components</h3>
+                </div>
+                <div class="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12 stagger-children">
+                    <div class="bg-white p-6 rounded-lg shadow-lg card-hover-effect animate-on-scroll slide-in-up">
+                        <div class="flex items-center space-x-4 mb-4">
+                            <div class="flex-shrink-0 h-12 w-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center animate-on-scroll icon-pop"><i data-feather="trending-up"></i></div>
+                            <h3 class="text-xl font-bold text-gray-900">Precision Thermal Control</h3>
+                        </div>
+                        <p class="text-gray-600 leading-relaxed">The ability to rapidly and uniformly control temperature is critical. Most systems balance speed with **thermal uniformity** to ensure precision across all samples. Non-uniformity can lead to variable results and affects the accuracy of **melting curve analysis**, a technique used to assess product specificity.</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-lg card-hover-effect animate-on-scroll slide-in-up">
+                        <div class="flex items-center space-x-4 mb-4">
+                            <div class="flex-shrink-0 h-12 w-12 rounded-full bg-green-100 text-green-600 flex items-center justify-center animate-on-scroll icon-pop"><i data-feather="bar-chart-2"></i></div>
+                            <h3 class="text-xl font-bold text-gray-900">Advanced Fluorescence Detection</h3>
+                        </div>
+                        <p class="text-gray-600 leading-relaxed">qPCR instruments use a light source (e.g., LED, laser) to excite fluorophores and a detector (e.g., PMT, CCD camera) to measure the emission. High-end systems feature multiple optical channels, allowing for **multiplex assays** (quantifying several targets at once).</p>
+                    </div>
+                </div>
+
+                <div class="text-center my-12 animate-on-scroll slide-in-up">
+                    <h3 class="text-2xl font-bold text-gray-800">Common qPCR Chemistries</h3>
+                </div>
+                <div class="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12 stagger-children">
+                    <div class="bg-white p-6 rounded-lg shadow-lg card-hover-effect animate-on-scroll slide-in-up">
+                        <h3 class="text-xl font-bold text-gray-900 mb-2">Intercalating Dyes (e.g., SYBR Green)</h3>
+                        <p class="text-gray-600 leading-relaxed">These dyes fluoresce only when they bind to double-stranded DNA. As more DNA is produced during PCR, the fluorescence signal increases. It's a simple and cost-effective method but can detect any dsDNA, including non-specific products.</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-lg card-hover-effect animate-on-scroll slide-in-up">
+                        <h3 class="text-xl font-bold text-gray-900 mb-2">Fluorescent Probes (e.g., TaqMan®)</h3>
+                        <p class="text-gray-600 leading-relaxed">These are sequence-specific DNA probes with a fluorophore and a quencher. When the probe is intact, the quencher suppresses the signal. During extension, the polymerase degrades the probe, separating the fluorophore from the quencher and allowing it to fluoresce. This method is highly specific.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Visualizing Results Section -->
+        <section id="results" class="bg-white py-16 md:py-20">
+            <div class="container mx-auto px-4 sm:px-6 flex flex-col md:flex-row-reverse items-center gap-8 md:gap-12">
+                <div class="md:w-1/2 animate-on-scroll slide-in-right"><img src="https://placehold.co/600x400/8B5CF6/FFFFFF?text=qPCR+Amplification+Plot" alt="qPCR Amplification Plot" class="rounded-lg shadow-2xl w-full h-auto" onerror="this.onerror=null;this.src='https://placehold.co/600x400/cccccc/ffffff?text=Image+Not+Found';"></div>
+                <div class="md:w-1/2 animate-on-scroll slide-in-left">
+                    <h2 class="text-3xl font-bold text-gray-900">Visualizing the Results</h2>
+                    <p class="mt-4 text-gray-600 leading-relaxed">For standard PCR, results are often visualized using **gel electrophoresis**. This technique separates DNA fragments by size, confirming the presence and size of the amplified product. For qPCR, the results are analyzed in real-time by the instrument's software, generating an **amplification plot** and a **melt curve** to verify specificity.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Applications Section -->
+        <section id="applications" class="py-16 md:py-20">
+             <div class="container mx-auto px-4 sm:px-6">
+                <div class="text-center mb-12 animate-on-scroll slide-in-up"><h2 class="text-3xl font-bold text-gray-900">Key Applications</h2><p class="mt-2 text-gray-600 max-w-2xl mx-auto">PCR technology is vital across numerous scientific and medical fields.</p></div>
+                <div class="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8 stagger-children">
+                    <div class="bg-white p-6 rounded-lg shadow-md flex items-start space-x-4 card-hover-effect animate-on-scroll slide-in-up"><div class="flex-shrink-0 h-10 w-10 rounded-full bg-green-100 flex items-center justify-center"><span class="text-xl">🔬</span></div><div><h3 class="font-semibold text-lg">Medical Diagnostics</h3><p class="text-gray-600">Detecting pathogens (viruses, bacteria) and genetic diseases. Includes viral load quantification for HIV and Hepatitis.</p></div></div>
+                    <div class="bg-white p-6 rounded-lg shadow-md flex items-start space-x-4 card-hover-effect animate-on-scroll slide-in-up"><div class="flex-shrink-0 h-10 w-10 rounded-full bg-green-100 flex items-center justify-center"><span class="text-xl">🧬</span></div><div><h3 class="font-semibold text-lg">Forensic Science</h3><p class="text-gray-600">DNA fingerprinting from crime scenes and for paternity testing.</p></div></div>
+                    <div class="bg-white p-6 rounded-lg shadow-md flex items-start space-x-4 card-hover-effect animate-on-scroll slide-in-up"><div class="flex-shrink-0 h-10 w-10 rounded-full bg-green-100 flex items-center justify-center"><span class="text-xl">🧪</span></div><div><h3 class="font-semibold text-lg">Gene Expression Analysis</h3><p class="text-gray-600">Quantifying changes in gene activity in response to different conditions (a key use of qPCR).</p></div></div>
+                    <div class="bg-white p-6 rounded-lg shadow-md flex items-start space-x-4 card-hover-effect animate-on-scroll slide-in-up"><div class="flex-shrink-0 h-10 w-10 rounded-full bg-green-100 flex items-center justify-center"><span class="text-xl">🌱</span></div><div><h3 class="font-semibold text-lg">Food & Agriculture</h3><p class="text-gray-600">Detecting foodborne pathogens and identifying genetically modified organisms (GMOs).</p></div></div>
+                    <div class="bg-white p-6 rounded-lg shadow-md flex items-start space-x-4 card-hover-effect animate-on-scroll slide-in-up"><div class="flex-shrink-0 h-10 w-10 rounded-full bg-green-100 flex items-center justify-center"><span class="text-xl">🌍</span></div><div><h3 class="font-semibold text-lg">Environmental Science</h3><p class="text-gray-600">Monitoring microbial communities in soil or water and detecting invasive species.</p></div></div>
+                    <div class="bg-white p-6 rounded-lg shadow-md flex items-start space-x-4 card-hover-effect animate-on-scroll slide-in-up"><div class="flex-shrink-0 h-10 w-10 rounded-full bg-green-100 flex items-center justify-center"><span class="text-xl">📜</span></div><div><h3 class="font-semibold text-lg">Ancient DNA Research</h3><p class="text-gray-600">Amplifying minute DNA fragments from archaeological specimens.</p></div></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Variations of PCR Section -->
+        <section id="pcr-variations" class="py-16 md:py-20 bg-white">
+            <div class="container mx-auto px-4 sm:px-6">
+                <div class="text-center mb-12 animate-on-scroll slide-in-up">
+                    <h2 class="text-3xl font-bold text-gray-900">Beyond the Basics: Variations of PCR</h2>
+                    <p class="mt-2 text-gray-600 max-w-3xl mx-auto">The fundamental PCR technique has been adapted into numerous specialized forms to answer different scientific questions.</p>
+                </div>
+                <div class="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8 stagger-children">
+                    <div class="bg-gray-50 p-6 rounded-lg shadow-md card-hover-effect animate-on-scroll slide-in-up">
+                        <h3 class="font-semibold text-lg text-blue-600">Reverse-Transcription PCR (RT-PCR)</h3>
+                        <p class="mt-2 text-gray-600">Used to amplify RNA. An enzyme called reverse transcriptase first converts the RNA template into complementary DNA (cDNA), which is then amplified by standard PCR. Essential for studying RNA viruses (like influenza, SARS-CoV-2) and gene expression.</p>
+                    </div>
+                    <div class="bg-gray-50 p-6 rounded-lg shadow-md card-hover-effect animate-on-scroll slide-in-up">
+                        <h3 class="font-semibold text-lg text-blue-600">Digital PCR (dPCR)</h3>
+                        <p class="mt-2 text-gray-600">Provides absolute quantification without a standard curve. The sample is partitioned into thousands of tiny reaction chambers, and PCR is run in each. Chambers with the target DNA become positive. Counting the positive partitions allows for precise quantification of the target.</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-md card-hover-effect animate-on-scroll slide-in-up">
+                        <h3 class="font-semibold text-lg text-blue-600">Multiplex PCR</h3>
+                        <p class="mt-2 text-gray-600">Allows for the simultaneous amplification of multiple DNA targets in a single reaction tube. It uses several unique primer sets. This is highly efficient for diagnostic panels where multiple pathogens or genes are tested at once.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Limitations Section -->
+        <section id="limitations" class="py-16 md:py-20">
+            <div class="container mx-auto px-4 sm:px-6">
+                <div class="text-center mb-12 animate-on-scroll slide-in-up">
+                    <h2 class="text-3xl font-bold text-gray-900">Limitations and Considerations</h2>
+                    <p class="mt-2 text-gray-600 max-w-3xl mx-auto">While powerful, PCR requires careful planning and execution to yield reliable results.</p>
+                </div>
+                <div class="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8 stagger-children">
+                    <div class="bg-white p-6 rounded-lg shadow-lg card-hover-effect animate-on-scroll slide-in-up">
+                        <h3 class="font-semibold text-lg text-red-600">Contamination Risk</h3>
+                        <p class="mt-2 text-gray-600">Because PCR is so sensitive, even tiny amounts of contaminating DNA (from other samples, the lab environment, or the researcher) can be amplified, leading to false-positive results. Strict sterile techniques are essential.</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-lg card-hover-effect animate-on-scroll slide-in-up">
+                        <h3 class="font-semibold text-lg text-red-600">Primer Design</h3>
+                        <p class="mt-2 text-gray-600">The success of PCR is highly dependent on the primers. Poorly designed primers may not bind to the target DNA or may bind to non-target sequences, resulting in no product or incorrect products. This requires careful bioinformatics planning.</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-lg card-hover-effect animate-on-scroll slide-in-up">
+                        <h3 class="font-semibold text-lg text-red-600">PCR Inhibition</h3>
+                        <p class="mt-2 text-gray-600">Substances in the original sample (e.g., heme from blood, humic acids from soil) can inhibit the polymerase enzyme, preventing amplification and causing false-negative results. Sample purification is a critical step.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- DNA Amplification Calculator Section -->
+        <section id="calculator" class="bg-white py-16 md:py-20">
+            <div class="container mx-auto px-4 sm:px-6 text-center animate-on-scroll slide-in-up">
+                <h2 class="text-3xl font-bold text-gray-900">DNA Amplification Calculator</h2>
+                <p class="mt-2 text-gray-600 max-w-2xl mx-auto">Enter the number of cycles to see how many DNA copies are created from a single molecule.</p>
+                <div class="mt-8 max-w-md mx-auto flex flex-col sm:flex-row items-center justify-center gap-4">
+                    <input type="number" id="cycles-input" placeholder="Enter number of cycles (e.g., 30)" class="w-full sm:w-auto flex-grow px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <button id="calculate-btn" class="w-full sm:w-auto bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-blue-700">Calculate</button>
+                </div>
+                <div id="calculator-result" class="mt-6 text-2xl font-bold text-blue-600 min-h-[32px]"></div>
+            </div>
+        </section>
+
+        <!-- References Section -->
+        <section id="references" class="py-16 md:py-20">
+            <div class="container mx-auto px-4 sm:px-6">
+                <div class="text-center mb-8 animate-on-scroll slide-in-up">
+                    <h2 class="text-3xl font-bold text-gray-900">References</h2>
+                </div>
+                <div class="max-w-4xl mx-auto bg-white p-6 rounded-lg shadow-md animate-on-scroll slide-in-up">
+                    <ul class="list-disc list-inside text-gray-600 space-y-2">
+                        <li>
+                            <a href="https://en.wikipedia.org/wiki/Polymerase_chain_reaction" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">Polymerase chain reaction - Wikipedia</a>
+                        </li>
+                        <li>
+                            <a href="https://en.wikipedia.org/wiki/Real-time_polymerase_chain_reaction" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">Real-time polymerase chain reaction - Wikipedia</a>
+                        </li>
+                        <li>
+                            <a href="https://en.wikipedia.org/wiki/Quantitative_PCR_instrument" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">Quantitative PCR instrument - Wikipedia</a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 text-white py-10">
+        <div class="container mx-auto px-4 sm:px-6 text-center">
+            <div class="text-2xl font-bold text-blue-500"><a href="#">BioTech<span class="font-light">Hub</span></a></div>
+            <p class="mt-4">&copy; 2024 BioTechHub. All Rights Reserved.</p>
+            <p class="text-gray-400 mt-2">A demonstration of interactive web design for scientific equipment.</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- Feather Icons Replacement ---
+            feather.replace();
+
+            // --- Mobile Menu Toggle ---
+            const mobileMenuButton = document.getElementById('mobile-menu-button');
+            const mobileMenu = document.getElementById('mobile-menu');
+            mobileMenuButton.addEventListener('click', () => {
+                mobileMenu.classList.toggle('is-open');
+            });
+
+            // --- Scroll-Triggered Animations ---
+            const scrollElements = document.querySelectorAll('.animate-on-scroll');
+            const sectionObserver = new IntersectionObserver((entries, observer) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('is-visible');
+                        if (entry.target.classList.contains('stagger-children')) {
+                            const children = entry.target.querySelectorAll('.animate-on-scroll');
+                            children.forEach((child, index) => {
+                                child.style.setProperty('--stagger-index', index);
+                            });
+                        }
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.1 });
+
+            scrollElements.forEach(el => {
+                sectionObserver.observe(el);
+            });
+
+            // --- Interactive 3D PCR Animation Logic ---
+            const canvas = document.getElementById('pcr-3d-canvas');
+            const stepInfoBox = document.getElementById('pcr-step-info');
+            const stepTitle = document.getElementById('pcr-step-title');
+            const stepDescription = document.getElementById('pcr-step-description');
+            const prevBtn = document.getElementById('prev-step-btn');
+            const nextBtn = document.getElementById('next-step-btn');
+            const playBtn = document.getElementById('play-btn');
+            const thermometerFill = document.getElementById('thermometer-fill');
+            const tempText = document.getElementById('temp-text');
+
+            let currentStep = -1;
+            let isPlaying = false; // Flag to track auto-play state
+            const pcrSteps = [
+                { title: '1. Denaturation', temp: 95, color: '#EF4444', description: 'The reaction is heated (~95°C), causing the double-stranded DNA to unwind and separate.' },
+                { title: '2. Annealing', temp: 60, color: '#3B82F6', description: 'The temperature is lowered (~60°C), allowing DNA primers to attach to the single strands.' },
+                { title: '3. Extension', temp: 72, color: '#10B981', description: 'Taq polymerase synthesizes new DNA strands (~72°C), starting from the primers.' },
+                { title: '4. Cycle Complete', temp: 25, color: '#F87171', description: 'The cycle concludes, resulting in two identical DNA molecules. This process is repeated 25-35 times.' }
+            ];
+
+            // --- Three.js Setup ---
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(75, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
+            camera.position.z = 30;
+
+            const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+            renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+
+            const controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.minDistance = 20;
+            controls.maxDistance = 100;
+
+            // Lighting
+            scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+            dirLight.position.set(5, 10, 7.5);
+            scene.add(dirLight);
+
+            // --- 3D Object Creation ---
+            const dnaGroup = new THREE.Group();
+            let dnaCopyGroup;
+            let primers = [];
+            let polymerases = [];
+            let newStrands = [];
+            let dntps = new THREE.Group();
+
+            // Create a pool of dNTPs
+            const dntpGeometry = new THREE.SphereGeometry(0.2, 8, 8);
+            const dntpMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 });
+            for (let i = 0; i < 100; i++) {
+                const dntp = new THREE.Mesh(dntpGeometry, dntpMaterial);
+                dntp.position.set(
+                    (Math.random() - 0.5) * 60,
+                    (Math.random() - 0.5) * 40,
+                    (Math.random() - 0.5) * 40
+                );
+                dntps.add(dntp);
+            }
+            scene.add(dntps);
+
+            function createDNAMolecule() {
+                const moleculeGroup = new THREE.Group();
+                const strand1Points = [];
+                const strand2Points = [];
+                const radius = 2;
+                const height = 20;
+                const numPairs = 20;
+
+                const backboneMaterial = new THREE.MeshStandardMaterial({ color: 0x3B82F6, roughness: 0.5, metalness: 0.2 });
+                const rungMaterial = new THREE.MeshStandardMaterial({ color: 0x93C5FD, roughness: 0.5, metalness: 0.2 });
+
+                for (let i = 0; i < numPairs; i++) {
+                    const y = -height / 2 + (height / numPairs) * i;
+                    const angle = (i / numPairs) * Math.PI * 4;
+                    
+                    strand1Points.push(new THREE.Vector3(radius * Math.cos(angle), y, radius * Math.sin(angle)));
+                    strand2Points.push(new THREE.Vector3(radius * Math.cos(angle + Math.PI), y, radius * Math.sin(angle + Math.PI)));
+
+                    const rungGeo = new THREE.CylinderGeometry(0.2, 0.2, radius * 2, 8);
+                    const rung = new THREE.Mesh(rungGeo, rungMaterial);
+                    rung.position.y = y;
+                    rung.rotation.z = Math.PI / 2;
+                    rung.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), angle));
+                    moleculeGroup.add(rung);
+                }
+
+                const curve1 = new THREE.CatmullRomCurve3(strand1Points);
+                const curve2 = new THREE.CatmullRomCurve3(strand2Points);
+                const backbone1 = new THREE.Mesh(new THREE.TubeGeometry(curve1, 64, 0.4, 8), backboneMaterial);
+                const backbone2 = new THREE.Mesh(new THREE.TubeGeometry(curve2, 64, 0.4, 8), backboneMaterial);
+                
+                moleculeGroup.add(backbone1, backbone2);
+                return { group: moleculeGroup, backbone1, backbone2, curve1, curve2 };
+            }
+            
+            const mainDNA = createDNAMolecule();
+            dnaGroup.add(mainDNA.group);
+            scene.add(dnaGroup);
+
+            let masterTimeline = gsap.timeline();
+
+            function resetAnimation() {
+                masterTimeline.kill();
+                masterTimeline = gsap.timeline();
+                
+                gsap.to(mainDNA.backbone1.position, { x: 0, duration: 0.5 });
+                gsap.to(mainDNA.backbone2.position, { x: 0, duration: 0.5 });
+                gsap.to(dnaGroup.position, { y: 0, duration: 0.5 });
+                gsap.to(dnaGroup.rotation, { x:0, y:0, z:0, duration: 0.5 });
+                
+                if (dnaCopyGroup) {
+                    gsap.to(dnaCopyGroup, { duration: 0.5, onComplete: () => scene.remove(dnaCopyGroup) });
+                }
+                
+                [...primers, ...polymerases, ...newStrands].forEach(obj => scene.remove(obj));
+                primers = []; polymerases = []; newStrands = [];
+                dntps.children.forEach(dntp => {
+                    dntp.visible = true;
+                    gsap.to(dntp.scale, {x:1, y:1, z:1, duration: 0.5});
+                });
+            }
+
+            function runDenaturation() {
+                masterTimeline.to(mainDNA.backbone1.position, { x: -5, duration: 1.5, ease: "power2.inOut" }, "denature");
+                masterTimeline.to(mainDNA.backbone2.position, { x: 5, duration: 1.5, ease: "power2.inOut" }, "denature");
+                masterTimeline.to(dnaGroup.rotation, { z: 0.1, duration: 1.5, ease: "power2.inOut" }, "denature");
+            }
+
+            function runAnnealing() {
+                const primerGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0,0,0), new THREE.Vector3(0,2,0)]), 10, 0.3, 8);
+                const primerMat = new THREE.MeshStandardMaterial({ color: 0x10B981 });
+                const p1 = new THREE.Mesh(primerGeo, primerMat);
+                const p2 = new THREE.Mesh(primerGeo, primerMat);
+                
+                p1.position.copy(mainDNA.curve1.getPointAt(0.4));
+                p1.position.x -= 5;
+                p2.position.copy(mainDNA.curve2.getPointAt(0.6));
+                p2.position.x += 5;
+                
+                primers.push(p1, p2);
+                scene.add(p1, p2);
+
+                masterTimeline.from(p1.position, { x: -20, y: -20, duration: 1, ease: "power2.out" }, "anneal");
+                masterTimeline.from(p2.position, { x: 20, y: 20, duration: 1, ease: "power2.out" }, "anneal");
+            }
+
+            function runExtension() {
+                const polyGeo = new THREE.TorusKnotGeometry(0.8, 0.3, 100, 16);
+                const polyMat = new THREE.MeshStandardMaterial({ color: 0xF59E0B, metalness: 0.3, roughness: 0.4 });
+                const poly1 = new THREE.Mesh(polyGeo, polyMat);
+                const poly2 = new THREE.Mesh(polyGeo, polyMat);
+                polymerases.push(poly1, poly2);
+                scene.add(poly1, poly2);
+
+                const newStrandMat = new THREE.MeshStandardMaterial({ color: 0x6EE7B7, emissive: 0x6EE7B7, emissiveIntensity: 0.5 });
+                const newCurve1 = new THREE.CatmullRomCurve3(mainDNA.curve1.points.slice(8));
+                const newCurve2 = new THREE.CatmullRomCurve3(mainDNA.curve2.points.slice(0, 12).reverse());
+                const newStrand1 = new THREE.Mesh(new THREE.TubeGeometry(newCurve1, 32, 0.35), newStrandMat);
+                const newStrand2 = new THREE.Mesh(new THREE.TubeGeometry(newCurve2, 32, 0.35), newStrandMat);
+                newStrand1.position.x = -5;
+                newStrand2.position.x = 5;
+                newStrands.push(newStrand1, newStrand2);
+                scene.add(newStrand1, newStrand2);
+                
+                const progress = { val: 0 };
+                masterTimeline.from(progress, { val: 1, duration: 2, ease: "power2.out", onUpdate: () => {
+                    poly1.position.copy(newCurve1.getPointAt(1 - progress.val));
+                    poly1.position.x -= 5;
+                    poly2.position.copy(newCurve2.getPointAt(progress.val));
+                    poly2.position.x += 5;
+                    
+                    newStrand1.geometry.setDrawRange(0, (1-progress.val) * 1000);
+                    newStrand2.geometry.setDrawRange(0, progress.val * 1000);
+
+                    // Consume dNTPs
+                    const dntp1 = dntps.children.find(d => d.visible);
+                    if (dntp1) {
+                         dntp1.visible = false;
+                         gsap.from(dntp1.scale, {x:0,y:0,z:0, duration:0.2});
+                    }
+                    const dntp2 = dntps.children.find(d => d.visible);
+                     if (dntp2) {
+                         dntp2.visible = false;
+                         gsap.from(dntp2.scale, {x:0,y:0,z:0, duration:0.2});
+                    }
+                }}, "extend");
+            }
+
+            function runCycleComplete() {
+                dnaCopyGroup = new THREE.Group();
+                const copyDNA = createDNAMolecule();
+                dnaCopyGroup.add(copyDNA.group);
+                dnaCopyGroup.scale.set(0.001, 0.001, 0.001);
+                scene.add(dnaCopyGroup);
+
+                masterTimeline.to(dnaGroup.position, { y: 15, duration: 1.5, ease: "power2.inOut" }, "complete");
+                masterTimeline.to(dnaGroup.rotation, { x: 0.5, duration: 1.5, ease: "power2.inOut" }, "complete");
+                masterTimeline.to(dnaCopyGroup.scale, { x: 1, y: 1, z: 1, duration: 1.5, ease: "power2.inOut" }, "complete");
+                masterTimeline.to(dnaCopyGroup.position, { y: -15, duration: 1.5, ease: "power2.inOut" }, "complete");
+                masterTimeline.to(dnaCopyGroup.rotation, { x: -0.5, duration: 1.5, ease: "power2.inOut" }, "complete");
+            }
+            
+            function updateThermometer(temp = 25, color = '#F87171') {
+                const totalHeight = 140;
+                const fillHeight = (temp / 100) * totalHeight;
+                thermometerFill.setAttribute('height', fillHeight);
+                thermometerFill.setAttribute('y', 5 + totalHeight - fillHeight);
+                thermometerFill.setAttribute('fill', color);
+                tempText.textContent = `${temp}°C`;
+            }
+            
+            // This function now exclusively handles the UI and animation for a single step
+            function updatePcrStep(stepIndex) {
+                resetAnimation();
+                if (stepIndex >= 0) {
+                    const step = pcrSteps[stepIndex];
+                    stepTitle.textContent = step.title;
+                    stepDescription.textContent = step.description;
+                    updateThermometer(step.temp, step.color);
+                    stepInfoBox.classList.add('pulse-active');
+
+                    if (stepIndex >= 0) runDenaturation();
+                    if (stepIndex >= 1) runAnnealing();
+                    if (stepIndex >= 2) runExtension();
+                    if (stepIndex >= 3) runCycleComplete();
+                    masterTimeline.play();
+                } else {
+                    stepTitle.textContent = 'Start of Cycle';
+                    stepDescription.textContent = 'The process begins with a double-stranded DNA template, primers, and Taq polymerase.';
+                    updateThermometer();
+                    stepInfoBox.classList.remove('pulse-active');
+                }
+                
+                // Only update button states if not in auto-play mode
+                if (!isPlaying) {
+                    prevBtn.disabled = stepIndex < 0;
+                    nextBtn.disabled = stepIndex >= pcrSteps.length - 1;
+                    nextBtn.textContent = (stepIndex === pcrSteps.length - 1) ? 'Reset' : 'Next';
+                }
+            }
+
+            // New function to automatically play the full cycle
+            async function playFullCycle() {
+                if (isPlaying) return;
+                isPlaying = true;
+
+                // Disable all buttons and show pause icon
+                playBtn.disabled = true;
+                prevBtn.disabled = true;
+                nextBtn.disabled = true;
+                playBtn.innerHTML = '<i data-feather="pause" class="w-5 h-5"></i>';
+                feather.replace();
+
+                for (let i = 0; i < pcrSteps.length; i++) {
+                    currentStep = i;
+                    updatePcrStep(currentStep);
+
+                    // Wait for the current step's animation to complete, plus a pause for reading
+                    await new Promise(resolve => {
+                        masterTimeline.eventCallback("onComplete", () => {
+                            setTimeout(resolve, 1500); // 1.5-second pause
+                        });
+                    });
+                }
+
+                // After the loop, the animation is at the final step. Re-enable controls.
+                isPlaying = false;
+                playBtn.disabled = false;
+                prevBtn.disabled = false; // Prev should be enabled
+                nextBtn.disabled = false; // Next is now the 'Reset' button, should be enabled
+                playBtn.innerHTML = '<i data-feather="play" class="w-5 h-5"></i>';
+                feather.replace();
+            }
+
+            // --- Event Listeners ---
+            playBtn.addEventListener('click', playFullCycle);
+
+            nextBtn.addEventListener('click', () => {
+                if (isPlaying) return; // Prevent manual control during auto-play
+                currentStep = (currentStep < pcrSteps.length - 1) ? currentStep + 1 : -1;
+                updatePcrStep(currentStep);
+            });
+
+            prevBtn.addEventListener('click', () => {
+                if (isPlaying) return; // Prevent manual control during auto-play
+                if (currentStep >= 0) {
+                    currentStep--;
+                    updatePcrStep(currentStep);
+                }
+            });
+            
+            // Initial state setup
+            updatePcrStep(-1);
+
+            function animate() {
+                requestAnimationFrame(animate);
+                controls.update();
+                dntps.children.forEach(d => {
+                    d.position.x += (Math.random() - 0.5) * 0.1;
+                    d.position.y += (Math.random() - 0.5) * 0.1;
+                    if(d.position.x > 30 || d.position.x < -30) d.position.x *= -1;
+                    if(d.position.y > 20 || d.position.y < -20) d.position.y *= -1;
+                });
+                renderer.render(scene, camera);
+            }
+            animate();
+
+            function onResize() {
+                const container = canvas.parentElement;
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            }
+            new ResizeObserver(onResize).observe(canvas.parentElement);
+
+            // --- Calculator Logic ---
+            const cyclesInput = document.getElementById('cycles-input');
+            const calculateBtn = document.getElementById('calculate-btn');
+            const calculatorResult = document.getElementById('calculator-result');
+
+            function formatNumber(num) {
+                if (num < 1e3) return num.toLocaleString();
+                const si = [
+                    { value: 1, symbol: "" }, { value: 1E3, symbol: " Thousand" }, { value: 1E6, symbol: " Million" },
+                    { value: 1E9, symbol: " Billion" }, { value: 1E12, symbol: " Trillion" }
+                ];
+                const rx = /\.0+$|(\.[0-9]*[1-9])0+$/;
+                let i;
+                for (i = si.length - 1; i > 0; i--) {
+                    if (num >= si[i].value) { break; }
+                }
+                return (num / si[i].value).toFixed(2).replace(rx, "$1") + si[i].symbol;
+            };
+
+            function handleCalculation() {
+                const cycles = parseInt(cyclesInput.value);
+                calculatorResult.classList.remove('result-pop-animation');
+
+                if (isNaN(cycles) || cycles < 0 || cycles > 100) {
+                    calculatorResult.innerHTML = `<span class="text-red-600">Please enter a number between 0 and 100.</span>`;
+                    void calculatorResult.offsetWidth; // Trigger reflow
+                    calculatorResult.classList.add('result-pop-animation');
+                    return;
+                }
+                const copies = Math.pow(2, cycles);
+                calculatorResult.innerHTML = `Result: <span class="text-green-600">${formatNumber(copies)}</span> copies`;
+                void calculatorResult.offsetWidth; // Trigger reflow
+                calculatorResult.classList.add('result-pop-animation');
+            }
+
+            calculateBtn.addEventListener('click', handleCalculation);
+            cyclesInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    handleCalculation();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
